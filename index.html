@@ -1,170 +1,25 @@
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Conrad's Cruise Tracker</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conrad's Cruise Tracker</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-body{margin:0;background:#081725;color:#edf5f8;font:15px Arial,sans-serif}
-header{padding:22px;background:#102638}
-h1{margin:0;font-size:28px}
-header p{color:#a9bfca}
-main{padding:16px;max-width:1400px;margin:auto}
-.notice{background:#463719;color:#ffe5a0;padding:13px;border-radius:9px;margin-bottom:15px}
-.filters{display:flex;gap:10px;flex-wrap:wrap;background:#102638;padding:14px;border-radius:10px;margin-bottom:14px}
-label{display:grid;gap:5px;color:#a9bfca;font-size:12px}
-select,input{padding:10px;background:#071522;color:white;border:1px solid #456174;border-radius:6px}
-button{padding:10px 16px;background:#45d6c2;border:0;border-radius:6px;font-weight:bold}
-.layout{display:grid;grid-template-columns:1.6fr 1fr;gap:14px}
-.panel{background:#102638;border:1px solid #29475b;border-radius:10px;overflow:hidden}
-h2{font-size:17px;padding:12px;margin:0;border-bottom:1px solid #29475b}
-#map{height:570px}
-.list{padding:8px;max-height:570px;overflow:auto}
-.ship{padding:13px;margin:6px;border:1px solid #29475b;border-radius:8px;cursor:pointer}
-.ship:hover,.ship.active{border-color:#45d6c2;background:#17364a}
-.ship strong{display:block;font-size:16px}
-.ship small{color:#a9bfca;line-height:1.6}
-.details{padding:14px;line-height:1.6;color:#cbdde5}
-footer{padding:20px;color:#a9bfca;font-size:12px;line-height:1.6}
-@media(max-width:750px){.layout{grid-template-columns:1fr}#map{height:420px}.list{max-height:350px}.filters label{flex:1}select,input{width:100%;box-sizing:border-box}}
-</style>
-</head>
-<body>
-<header>
-<h1>⚓ Conrad's Cruise Tracker</h1>
-<p>Worldwide ocean cruise ships, itineraries and port calls</p>
-</header>
-<main>
-<div class="notice"><b>DEMO DATA:</b> The ships and routes currently displayed are fictional examples to demonstrate the tracker. They are not confirmed sailings or live ship positions. A verified cruise schedule and AIS data source still needs to be connected.</div>
-
-<div class="filters">
-<label>Week commencing<input type="date" id="week" value="2026-12-14"></label>
-<label>Region<select id="region">
-<option value="">All regions</option>
-<option>Western Mediterranean</option>
-<option>Eastern Mediterranean</option>
-<option>Caribbean</option>
-<option>Northern Europe / Baltic</option>
-<option>Norwegian Fjords</option>
-<option>Canaries / Atlantic</option>
-<option>Alaska</option>
-<option>Asia / Far East</option>
-<option>Australia / South Pacific</option>
-<option>South America</option>
-<option>Middle East</option>
-</select></label>
-<label>Cruise line<select id="line">
-<option value="">All cruise lines</option>
-<option>Example Cruises</option>
-<option>Oceanic Voyages</option>
-<option>Northstar Cruises</option>
-</select></label>
-<label>Search ship<input id="search" placeholder="Ship name"></label>
-<button id="reset">Reset</button>
-</div>
-
-<div class="layout">
-<section class="panel">
-<h2>🌍 Worldwide cruise map</h2>
-<div id="map"></div>
-</section>
-<section class="panel">
-<h2>Example sailings <span id="count"></span></h2>
-<div class="list" id="ships"></div>
-<div class="details" id="details">Select a ship to view its example itinerary.</div>
-</section>
-</div>
-
-<footer>
-<b>Data and coverage:</b> This prototype uses illustrative routes only. No real cruise timetable or live AIS feed is connected. A production version will need permitted data sources. Live AIS positions and scheduled routes will be clearly distinguished, with source and update information displayed. No arrival or departure times are invented.
-<br><br>Map tiles © OpenStreetMap contributors. Map powered by Leaflet.
-</footer>
-</main>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-const voyages=[
-{id:1,ship:"Mediterranean Star",line:"Example Cruises",region:"Western Mediterranean",ports:[["Barcelona",41.3851,2.1734],["Marseille",43.2965,5.3698],["Genoa",44.4056,8.9463],["Naples",40.8518,14.2681],["Palma",39.5696,2.6502]]},
-{id:2,ship:"Eastern Horizon",line:"Oceanic Voyages",region:"Eastern Mediterranean",ports:[["Athens",37.9838,23.7275],["Mykonos",37.4467,25.3289],["Kusadasi",37.8579,27.261],["Rhodes",36.4341,28.2176],["Santorini",36.3932,25.4615]]},
-{id:3,ship:"Caribbean Dream",line:"Oceanic Voyages",region:"Caribbean",ports:[["Miami",25.7617,-80.1918],["Nassau",25.0443,-77.3504],["San Juan",18.4655,-66.1057],["St Thomas",18.3419,-64.9307],["Miami",25.7617,-80.1918]]},
-{id:4,ship:"Baltic Explorer",line:"Northstar Cruises",region:"Northern Europe / Baltic",ports:[["Copenhagen",55.6761,12.5683],["Warnemünde",54.1767,12.0873],["Tallinn",59.437,24.7536],["Helsinki",60.1699,24.9384],["Stockholm",59.3293,18.0686]]},
-{id:5,ship:"Fjord Majesty",line:"Example Cruises",region:"Norwegian Fjords",ports:[["Southampton",50.9097,-1.4044],["Bergen",60.3913,5.3221],["Flam",60.863,7.114],["Geiranger",62.1015,7.2053],["Stavanger",58.9701,5.7331]]},
-{id:6,ship:"Pacific Aurora",line:"Northstar Cruises",region:"Alaska",ports:[["Vancouver",49.2827,-123.1207],["Ketchikan",55.3422,-131.6461],["Juneau",58.3019,-134.4197],["Skagway",59.4583,-135.3139],["Vancouver",49.2827,-123.1207]]},
-{id:7,ship:"Far East Voyager",line:"Oceanic Voyages",region:"Asia / Far East",ports:[["Singapore",1.3521,103.8198],["Kuala Lumpur",2.1896,102.2501],["Phuket",7.8804,98.3923],["Penang",5.4141,100.3288],["Singapore",1.3521,103.8198]]},
-{id:8,ship:"Atlantic Sun",line:"Example Cruises",region:"Canaries / Atlantic",ports:[["Lisbon",38.7223,-9.1393],["Funchal",32.6669,-16.9241],["Tenerife",28.4636,-16.2518],["Las Palmas",28.1235,-15.4363],["Lisbon",38.7223,-9.1393]]}
-];
-
-const map=L.map("map").setView([30,5],2);
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
-attribution:"© OpenStreetMap contributors"
-}).addTo(map);
-
-let layers=[];
-let selected=null;
-
-function draw(){
-layers.forEach(layer=>map.removeLayer(layer));
-layers=[];
-const region=document.getElementById("region").value;
-const lineName=document.getElementById("line").value;
-const search=document.getElementById("search").value.toLowerCase();
-
-const results=voyages.filter(v=>
-(!region||v.region===region)&&
-(!lineName||v.line===lineName)&&
-v.ship.toLowerCase().includes(search)
-);
-
-document.getElementById("count").textContent="("+results.length+")";
-const list=document.getElementById("ships");
-list.innerHTML="";
-
-results.forEach(v=>{
-const coords=v.ports.map(p=>[p[1],p[2]]);
-const route=L.polyline(coords,{
-color:"#45d6c2",weight:3,dashArray:"7 8"
-}).addTo(map);
-layers.push(route);
-
-v.ports.forEach((p,i)=>{
-const marker=L.circleMarker([p[1],p[2]],{
-radius:6,color:"#071522",weight:2,
-fillColor:"#f5c96b",fillOpacity:1
-}).bindPopup(p[0]+" — Stop "+(i+1)).addTo(map);
-layers.push(marker);
-});
-
-const item=document.createElement("div");
-item.className="ship"+(selected===v.id?" active":"");
-item.innerHTML="<strong>"+v.ship+"</strong><small>"+v.line+"<br>"+v.region+"<br>"+v.ports.length+" example port calls</small>";
-
-item.onclick=()=>{
-selected=v.id;
-document.getElementById("details").innerHTML=
-"<b>"+v.ship+"</b><br>"+v.line+" · "+v.region+
-"<ol>"+v.ports.map(p=>"<li>"+p[0]+"</li>").join("")+
-"</ol><small>Illustrative route only. No verified sailing dates or times are available.</small>";
-map.fitBounds(route.getBounds(),{padding:[25,25]});
-draw();
-};
-list.appendChild(item);
-});
-
-if(!results.length)list.innerHTML="<div class='details'>No example sailings match these filters.</div>";
-}
-
-["region","line","search"].forEach(id=>
-document.getElementById(id).addEventListener("input",draw)
-);
-
-document.getElementById("reset").onclick=()=>{
-["region","line","search"].forEach(id=>document.getElementById(id).value="");
-draw();
-};
-
-draw();
-</script>
-</body>
-</html>
+*{box-sizing:border-box}body{margin:0;background:#081725;color:#edf5f8;font:15px Arial}header{padding:22px;background:#102638}h1{margin:0}header p,.muted,footer{color:#a9bfca}main{max-width:1450px;margin:auto;padding:16px}.notice{background:#463719;color:#ffe5a0;padding:14px;border-radius:9px;line-height:1.5;margin-bottom:14px}.stats,.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.stat,.filters{background:#102638;padding:13px;border-radius:9px}.stat{border:1px solid #29475b;padding:10px 13px}label{display:grid;gap:5px;color:#a9bfca;font-size:12px;flex:1;min-width:160px}input,select{padding:10px;background:#071522;color:white;border:1px solid #456174;border-radius:6px;width:100%}button{padding:9px 13px;background:#45d6c2;border:0;border-radius:6px;font-weight:bold;cursor:pointer}.layout{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.panel{background:#102638;border:1px solid #29475b;border-radius:10px;overflow:hidden;min-width:0}h2{font-size:17px;padding:12px;margin:0;border-bottom:1px solid #29475b}#map{height:570px}.list{padding:8px;max-height:570px;overflow:auto}.item{padding:12px;margin:6px;border:1px solid #29475b;border-radius:8px;line-height:1.5}.item strong{display:block}.item small{color:#a9bfca}.details{padding:14px;line-height:1.6;color:#cbdde5}footer{font-size:12px;line-height:1.6;padding:20px 4px}@media(max-width:800px){.layout{grid-template-columns:1fr}#map{height:420px}.list{max-height:360px}}
+</style></head><body><header><h1>⚓ Conrad's Cruise Tracker</h1><p>Worldwide ocean cruise reference data and port map</p></header><main>
+<div class="notice"><b>Data status:</b> This version uses real reference records from the provider's free catalogue. It does not yet show confirmed weekly sailings, ordered itineraries, arrival/departure times or live ship positions. Those require a permitted schedule/AIS data source. No fictional ships or routes are presented as real.</div>
+<div class="stats"><div class="stat">Ports with upcoming calls: <b id="total">Loading…</b></div><div class="stat">Cruise lines: <b id="linesTotal">Loading…</b></div><div class="stat">Catalogue date: <b id="asof">—</b></div><div class="stat">Ports loaded: <b id="loaded">—</b></div></div>
+<div class="filters"><label>Region<select id="region"><option value="">All regions</option></select></label><label>Search port<input id="search" placeholder="Port or country"></label><label>View<select id="view"><option value="ports">Ports</option><option value="lines">Cruise lines</option></select></label><button id="reset">Reset</button></div>
+<div class="layout"><section class="panel"><h2 id="mapheading">🌍 Cruise port map</h2><div id="map"></div></section><section class="panel"><h2 id="heading">Ports</h2><div class="list" id="list">Loading…</div><div class="details" id="details">Select a port for more information.</div></section></div>
+<footer><b>Source and limitations:</b> Data comes from the Cruise Itinerary API. Port call totals are aggregate catalogue counts, not dated calls or ship-specific schedules. Ports with missing coordinates cannot be mapped. Cruise-line catalogue counts do not prove every listed vessel is ocean-going. River-only operators identifiable in the catalogue are excluded from the line view; mixed and specialist operators may require further checking. The map shows only the loaded catalogue page, with controls to load additional pages. Map tiles © OpenStreetMap contributors; map powered by Leaflet.</footer></main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+const $=id=>document.getElementById(id),map=L.map("map").setView([25,5],2);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors"}).addTo(map);
+let ports=[],lines=[],markers=[],page=1,hasMore=false;
+const riverOnly=new Set(["amawaterways","avalon-waterways","tauck-river-cruises","uniworld-river-cruises","viking-river-cruises","riverside-luxury-cruises"]);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path){let r=await fetch(path);if(!r.ok)throw Error("Provider request failed ("+r.status+")");return r.json()}
+async function loadPorts(reset=false){if(reset){page=1;ports=[]}let d=await api("/api/ports?has_calls=true&kind=port&per_page=200&page="+page);ports=reset?(d.data||[]):ports.concat(d.data||[]);hasMore=!!d.meta?.has_more;$("total").textContent=Number(d.meta?.total||ports.length).toLocaleString();$("loaded").textContent=ports.length.toLocaleString();$("asof").textContent=d.meta?.as_of||"Not supplied";drawRegions();render()}
+function drawRegions(){let old=$("region").value;let opts=[...new Map(ports.filter(p=>p.region?.id).map(p=>[p.region.id,p.region.name]))].sort((a,b)=>a[1].localeCompare(b[1]));$("region").innerHTML='<option value="">All regions</option>'+opts.map(([id,n])=>'<option value="'+esc(id)+'">'+esc(n)+'</option>').join("");$("region").value=old}
+function clear(){markers.forEach(m=>map.removeLayer(m));markers=[]}
+function render(){clear();if($("view").value==="lines"){renderLines();return}let q=$("search").value.toLowerCase(),rg=$("region").value,filtered=ports.filter(p=>(!rg||p.region?.id===rg)&&(!q||[p.name,p.destination?.name,p.region?.name,...(p.aliases||[])].join(" ").toLowerCase().includes(q)));$("heading").textContent="Ports ("+filtered.length+")";$("mapheading").textContent="🌍 Cruise port map";let mapped=filtered.filter(p=>p.latitude!=null&&p.longitude!=null&&Number.isFinite(+p.latitude)&&Number.isFinite(+p.longitude));mapped.forEach(p=>{let m=L.circleMarker([+p.latitude,+p.longitude],{radius:6,color:"#071522",weight:1,fillColor:"#45d6c2",fillOpacity:.9}).addTo(map).bindPopup(esc(p.name));m.on("click",()=>portDetails(p));markers.push(m)});$("list").innerHTML=filtered.slice(0,100).map((p,i)=>'<div class="item"><strong>'+esc(p.name||"Unnamed port")+'</strong><small>'+esc([p.destination?.name,p.region?.name].filter(Boolean).join(" · ")||"Region not supplied")+'<br>'+Number(p.upcoming_calls||0).toLocaleString()+' upcoming calls'+(p.latitude==null?' · No coordinates':'')+'</small><br><button data-i="'+i+'">View</button></div>').join("")||"No matching ports.";[...$("list").querySelectorAll("button")].forEach(b=>b.onclick=()=>{let p=filtered[+b.dataset.i];portDetails(p);if(p.latitude!=null&&p.longitude!=null)map.setView([+p.latitude,+p.longitude],8)});if(mapped.length&&(!q&&!rg))map.fitBounds(mapped.map(p=>[+p.latitude,+p.longitude]),{padding:[20,20],maxZoom:4});$("list").insertAdjacentHTML("beforeend",'<div class="item"><small>Loaded '+ports.length+' records. '+(hasMore?'More catalogue records are available.':'End of catalogue.')+'</small>'+(hasMore?'<br><button id="more">Load next 200 ports</button>':'')+'</div>');if($("more"))$("more").onclick=async()=>{$("more").disabled=true;$("more").textContent="Loading…";page++;try{await loadPorts()}catch(e){alert(e.message);page--}}}
+function portDetails(p){$("details").innerHTML="<b>"+esc(p.name||"Unnamed port")+"</b><br>"+esc([p.destination?.name,p.region?.name].filter(Boolean).join(" · "))+"<br>Upcoming calls in catalogue: <b>"+Number(p.upcoming_calls||0).toLocaleString()+"</b><br><small>This is not a dated ship schedule.</small>"}
+function renderLines(){clear();let q=$("search").value.toLowerCase(),a=lines.filter(x=>!riverOnly.has(x.id)&&x.name.toLowerCase().includes(q));$("heading").textContent="Cruise lines ("+a.length+")";$("mapheading").textContent="Cruise-line catalogue";$("list").innerHTML=a.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><small>'+Number(x.ship_count||0)+' ships · '+Number(x.sailing_count||0).toLocaleString()+' catalogue sailings</small></div>').join("");$("details").innerHTML="Catalogue counts only. They do not confirm sailings for a selected week. Clearly river-only operators have been excluded; mixed/specialist operators may need checking."}
+async function init(){try{let [p,l]=await Promise.all([api("/api/ports?has_calls=true&kind=port&per_page=200&page=1"),api("/api/lines?per_page=50&page=1")]);ports=p.data||[];lines=l.data||[];hasMore=!!p.meta?.has_more;$("total").textContent=Number(p.meta?.total||ports.length).toLocaleString();$("loaded").textContent=ports.length;$("linesTotal").textContent=Number(l.meta?.total||lines.length).toLocaleString();$("asof").textContent=p.meta?.as_of||"Not supplied";drawRegions();render()}catch(e){$("list").innerHTML='<div class="item">Could not load reference data: '+esc(e.message)+'. Please refresh later.</div>'}}
+["region","view"].forEach(id=>$(id).addEventListener("change",render));$("search").addEventListener("input",render);$("reset").onclick=()=>{$("region").value="";$("search").value="";$("view").value="ports";render()};init();
+</script></body></html>
